@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "protocol": "ThreadLine-MCP",
+  "version": "1.0.0-draft",
+  "companion_skill": "skills/threadline-tutor/SKILL.md",
+  "entity_schema": "specs/schemas/domain-entities.schema.json",
+  "tools": [
+    {
+      "name": "get_continuation_brief",
+      "summary": "Read authoritative learning continuation brief with budget-capped warm-up verifications, active blocking gaps, entry probing mode, and single primary next step.",
+      "server_guarantees": [
+        "Excludes superseded, deleted, or use_for_ai=false records.",
+        "Caps warmup_verifications to <= 20% of available_minutes (max 15 min, 1-2 items).",
+        "Evaluates 5-tier priority: stopping_condition -> blocking_gap -> relapsed_or_disputed_prerequisite -> planned_unit_task -> triggered_parked_branch.",
+        "Never mutates confirmed Plan tasks on read."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": ["query_or_plan_id"],
+        "properties": {
+          "query_or_plan_id": { "type": "string", "description": "Plan ID, domain ID, or topic keyword (e.g. 'HCCL', 'RSI')." },
+          "available_minutes": { "type": "integer", "minimum": 5, "maximum": 360, "default": 45 },
+          "mode": { "type": "string", "enum": ["auto", "mainline_only", "quick_review"], "default": "auto" }
+        }
+      },
+      "outputFields": [
+        "archive_revision",
+        "plan",
+        "session_budget",
+        "stopping_gate_reached",
+        "warmup_verifications",
+        "primary_action",
+        "active_preferences",
+        "unresolved_disputes",
+        "parked_branches_summary"
+      ]
+    },
+    {
+      "name": "commit_session_outcome",
+      "summary": "Atomically persist session activities, assistance-tagged evidence, upserted diagnostic gaps, parked side-quests, task updates, and optional benchmark judgment proposals.",
+      "server_guarantees": [
+        "Idempotent on (owner, idempotency_key); rejects mismatched payload on duplicate key.",
+        "Checks based_on_archive_revision for conflicting concurrent edits.",
+        "Enforces assistance_level cap: 'scaffolded' and 'answer_revealed' cap demonstrated_depth at 'recognition'.",
+        "Same-day unassisted checks (< 18h) enter 'provisional_same_day' / 'remediated_pending_delay_check'; cross-day checks (>= 18h) or verified independent artifacts advance to 'consolidated_delayed' / 'resolved'.",
+        "Upserts LearningGap by (owner, concept_id, gap_signature) and checks SourceExclusion tombstones."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": ["idempotency_key", "based_on_archive_revision", "activities"],
+        "properties": {
+          "idempotency_key": { "type": "string", "minLength": 8 },
+          "based_on_archive_revision": { "type": "integer", "minimum": 0 },
+          "activities": { "type": "array", "items": { "type": "object" }, "minItems": 1 },
+          "evidences": { "type": "array", "items": { "type": "object" } },
+          "diagnostic_gaps": { "type": "array", "items": { "type": "object" } },
+          "task_updates": { "type": "array", "items": { "type": "object" } },
+          "benchmark_judgment_proposals": { "type": "array", "items": { "type": "object" } }
+        }
+      },
+      "outputFields": [
+        "batch_id",
+        "new_archive_revision",
+        "saved_activity_ids",
+        "concept_state_transitions",
+        "implicit_refreshed_concept_ids",
+        "gap_transitions",
+        "pending_confirmations",
+        "conflicts"
+      ]
+    },
+    {
+      "name": "query_learning_archive",
+      "summary": "Paginated query over unified Learning Archive entries (activities, self-statements, diagnostic gaps, capability judgments, preferences) with provenance and revision history.",
+      "server_guarantees": [
+        "Shares exact version and exclusion filtering with get_continuation_brief unless include_history=true."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain_id": { "type": "string" },
+          "plan_id": { "type": "string" },
+          "concept_id": { "type": "string" },
+          "entry_types": { "type": "array", "items": { "type": "string" } },
+          "include_inactive": { "type": "boolean", "default": false },
+          "cursor": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+        }
+      },
+      "outputFields": ["archive_revision", "entries", "next_cursor"]
+    },
+    {
+      "name": "propose_or_commit_plan",
+      "summary": "Draft a reusable learning plan with target_depth per unit/concept and optional benchmark standard mapping, or commit a user-confirmed draft.",
+      "server_guarantees": [
+        "Draft mode surfaces existing mastered concepts and reusable cross-plan evidence without mutating state.",
+        "Commit mode snapshots baseline score and freezes benchmark_version_id."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": ["action", "plan_draft"],
+        "properties": {
+          "action": { "type": "string", "enum": ["draft", "commit"] },
+          "based_on_archive_revision": { "type": "integer", "minimum": 0 },
+          "plan_draft": { "type": "object" }
+        }
+      },
+      "outputFields": ["status", "reusable_priors", "plan_id", "expected_conditional_score", "unmet_constraints"]
+    },
+    {
+      "name": "revise_archive_record",
+      "summary": "Execute version-checked corrections on Learning Archive records: edit fact, dismiss misclassified slip gap, convert gap to parked branch, confirm wording, raise dispute, stop AI usage, withdraw evidence, or permanently delete.",
+      "server_guarantees": [
+        "Confirming wording accuracy NEVER upgrades capability score or independent recall.",
+        "Raising dispute keeps V/F/U unchanged and attaches disputed weight.",
+        "Dismissing slip gap or deleting writes SourceExclusion tombstone so re-extraction cannot restore it.",
+        "Fact correction invalidating sole supporting evidence revokes judgment back to U (not F)."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": ["idempotency_key", "target_type", "target_id", "expected_version", "operation"],
+        "properties": {
+          "idempotency_key": { "type": "string" },
+          "target_type": { "type": "string", "enum": ["activity", "evidence", "learning_gap", "judgment", "self_statement", "preference", "relation"] },
+          "target_id": { "type": "string" },
+          "expected_version": { "type": "integer", "minimum": 1 },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "edit_fact",
+              "dismiss_slip_gap",
+              "park_branch",
+              "confirm_wording",
+              "raise_dispute",
+              "stop_for_ai",
+              "withdraw_evidence",
+              "permanent_delete",
+              "undo_last_non_delete"
+            ]
+          },
+          "patch": { "type": "object" },
+          "reason": { "type": "string" }
+        }
+      },
+      "outputFields": ["new_version", "new_archive_revision", "affected_judgments", "score_delta", "excluded_source_keys"]
+    },
+    {
+      "name": "get_or_save_weekly_report",
+      "summary": "Compute deterministic weekly fact pack (Asia/Shanghai Monday-Sunday) including gap closure and score provenance, or save a narrative snapshot bound to fact IDs.",
+      "server_guarantees": [
+        "Numbers and score deltas are computed strictly by backend queries; generating reports never mutates tasks or judgments.",
+        "Historical snapshots flag if underlying sources were subsequently corrected or removed."
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": ["action", "week_start_date"],
+        "properties": {
+          "action": { "type": "string", "enum": ["compute_facts", "save_snapshot"] },
+          "week_start_date": { "type": "string", "format": "date" },
+          "timezone": { "type": "string", "default": "Asia/Shanghai" },
+          "narrative_markdown": { "type": "string" }
+        }
+      },
+      "outputFields": ["report_id", "fact_pack", "revision_flags"]
+    }
+  ]
+}

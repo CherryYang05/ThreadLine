@@ -1,0 +1,203 @@
+{
+  "fixture_suite": "ThreadLine Golden Acceptance Suite (RSI Benchmark + HCCL Adaptive Loop)",
+  "version": "1.0.0",
+  "source_specs": [
+    "docs/prd/03-scoring-and-data-spec.md",
+    "docs/prd/04-rsi-benchmark-fixture.md",
+    "docs/prd/PRD.md"
+  ],
+  "domain_benchmark": {
+    "domain_id": "dom_rsi_training_sim",
+    "version_id": "rsi_v1",
+    "title": "LLM 训练性能仿真与实测校准 v1",
+    "core_topic_count": 8,
+    "core_topics": [
+      "训练 Step",
+      "算子图与事件",
+      "并行与调度",
+      "计算建模",
+      "通信建模",
+      "显存建模",
+      "实测校准",
+      "可复现研究"
+    ],
+    "standards": [
+      { "id": "A1", "dimension": "A", "weight": 5, "in_40pt_plan": true },
+      { "id": "A2", "dimension": "A", "weight": 5, "in_40pt_plan": true },
+      { "id": "A3", "dimension": "A", "weight": 5, "in_40pt_plan": false },
+      { "id": "A4", "dimension": "A", "weight": 5, "in_40pt_plan": false },
+      { "id": "B1", "dimension": "B", "weight": 5, "in_40pt_plan": true },
+      { "id": "B2", "dimension": "B", "weight": 5, "in_40pt_plan": false },
+      { "id": "B3", "dimension": "B", "weight": 5, "in_40pt_plan": false },
+      { "id": "B4", "dimension": "B", "weight": 5, "in_40pt_plan": false },
+      { "id": "C1", "dimension": "C", "weight": 5, "in_40pt_plan": true },
+      { "id": "C2", "dimension": "C", "weight": 5, "in_40pt_plan": true },
+      { "id": "C3", "dimension": "C", "weight": 5, "in_40pt_plan": false },
+      { "id": "C4", "dimension": "C", "weight": 5, "in_40pt_plan": false },
+      { "id": "C5", "dimension": "C", "weight": 5, "in_40pt_plan": false },
+      { "id": "D1", "dimension": "D", "weight": 5, "in_40pt_plan": true },
+      { "id": "D2", "dimension": "D", "weight": 5, "in_40pt_plan": true },
+      { "id": "D3", "dimension": "D", "weight": 5, "in_40pt_plan": false, "required_for_independent_research": true },
+      { "id": "D4", "dimension": "D", "weight": 5, "in_40pt_plan": false, "required_for_independent_research": true },
+      { "id": "D5", "dimension": "D", "weight": 5, "in_40pt_plan": false, "required_for_independent_research": true },
+      { "id": "E1", "dimension": "E", "weight": 5, "in_40pt_plan": true },
+      { "id": "E2", "dimension": "E", "weight": 5, "in_40pt_plan": false, "required_for_independent_research": true }
+    ]
+  },
+  "rsi_benchmark_scenarios": [
+    {
+      "step_id": "rsi_step_1_initial",
+      "covers_ac": ["AC-02"],
+      "description": "Publish v1 with no formal judgments and draft 40-point plan.",
+      "expected": { "baseline_established": false, "V": 0, "F": 0, "U": 100, "plan_target": 40 }
+    },
+    {
+      "step_id": "rsi_step_2_baseline",
+      "covers_ac": ["AC-02", "AC-08"],
+      "description": "Pass A1, B1, C1, E1; explicitly fail D2; 5 exposed topics and 3 recall-verified topics.",
+      "expected": {
+        "baseline_established": true,
+        "V": 20,
+        "F": 5,
+        "U": 75,
+        "remaining_plan_standards": ["A2", "C2", "D1", "D2"],
+        "expected_plan_gain": 20,
+        "topic_exposure_count": 5,
+        "topic_recall_count": 3
+      }
+    },
+    {
+      "step_id": "rsi_step_3_idempotent_proposal",
+      "covers_ac": ["AC-01", "AC-04"],
+      "description": "Check off task and submit A2 artifact + unconfirmed GPT proposal twice with same idempotency_key.",
+      "expected": { "V": 20, "F": 5, "U": 75, "created_activity_count": 1 }
+    },
+    {
+      "step_id": "rsi_step_4_plan_achieved_and_shared_standard",
+      "covers_ac": ["AC-03"],
+      "description": "Confirm A2, C2, D1, D2 passed; link A2 to a second plan.",
+      "expected": { "V": 40, "F": 0, "U": 60, "plan_achieved_event": true }
+    },
+    {
+      "step_id": "rsi_step_5_overdue_vs_formal_retest",
+      "covers_ac": ["AC-05"],
+      "description": "Defer due retest (score stays 40), then confirm equivalent-condition formal retest failure on C2.",
+      "expected_when_overdue": { "V": 40, "F": 0, "U": 60 },
+      "expected_after_formal_fail": { "V": 35, "F": 5, "U": 60, "historical_plan_achieved_preserved": true }
+    },
+    {
+      "step_id": "rsi_step_6_attribution_correction_on_baseline",
+      "covers_ac": ["AC-10", "AC-11", "AC-12", "AC-13"],
+      "description": "Starting from 20/100 baseline, user corrects A1 attribution (explanation was AI-generated, no valid unassisted replacement).",
+      "expected": { "V": 15, "F": 5, "U": 80, "activity_preserved": true }
+    }
+  ],
+  "adaptive_feedback_scenarios": [
+    {
+      "step_id": "hccl_day1_bridge_probe_and_park",
+      "covers_ac": ["AC-08", "AC-17", "AC-18"],
+      "input": {
+        "prior_evidenced_concept": { "concept_id": "cpt_nccl_ring", "depth": "application", "relation_to_target": "compares" },
+        "session_minutes": 45,
+        "same_day_observations": [
+          {
+            "concept_id": "cpt_hccl_mesh_vs_ring",
+            "observation_kind": "same_day_check",
+            "assistance_level": "unassisted",
+            "claimed_depth": "recall",
+            "gap_signature": "hccl_topo:mesh_2step_vs_ring",
+            "gap_type": "concept_confusion",
+            "blocking_scope": "blocking_current_unit"
+          },
+          {
+            "concept_id": "cpt_hccl_rdma_tc",
+            "observation_kind": "self_report",
+            "assistance_level": "answer_revealed",
+            "claimed_depth": "recognition",
+            "gap_signature": "hccl_qos:rdma_tc_sl",
+            "gap_type": "missing_prerequisite",
+            "blocking_scope": "non_blocking_parked",
+            "reopen_trigger": "进入多机大规模集群拥塞调优阶段时重开"
+          }
+        ]
+      },
+      "expected": {
+        "selected_entry_mode": "bridge_probe",
+        "mesh_consolidation_state": "provisional_same_day",
+        "mesh_gap_status": "remediated_pending_delay_check",
+        "rdma_gap_status": "parked",
+        "confirmed_plan_schedule_mutated": false,
+        "rsi_score": { "V": 20, "F": 5, "U": 75 }
+      }
+    },
+    {
+      "step_id": "hccl_day2_consolidation_relapse_and_scaffold_cap",
+      "covers_ac": ["AC-16", "AC-17"],
+      "input": {
+        "session_minutes": 25,
+        "delayed_checks": [
+          {
+            "concept_id": "cpt_hccl_mesh_vs_ring",
+            "elapsed_hours": 24,
+            "assistance_level": "unassisted",
+            "passed": true,
+            "claimed_depth": "recall"
+          },
+          {
+            "concept_id": "cpt_hccl_buffsize",
+            "elapsed_hours": 24,
+            "assistance_level": "unassisted",
+            "passed": false,
+            "gap_signature": "hccl_mem:buffsize_per_communicator"
+          },
+          {
+            "concept_id": "cpt_hccl_stream_notify",
+            "elapsed_hours": 0,
+            "assistance_level": "scaffolded",
+            "passed": true,
+            "claimed_depth": "recall"
+          }
+        ]
+      },
+      "expected": {
+        "max_review_slot_minutes": 5,
+        "mesh_consolidation_state": "consolidated_delayed",
+        "mesh_gap_status": "resolved",
+        "buffsize_gap_status": "open",
+        "buffsize_recurrence_count": 2,
+        "stream_notify_effective_depth": "recognition"
+      }
+    },
+    {
+      "step_id": "hccl_day5_implicit_refresh_and_informal_slip_isolation",
+      "covers_ac": ["AC-18", "AC-19"],
+      "input": {
+        "artifact_submission": {
+          "concept_id": "cpt_hccl_hier_allreduce",
+          "observation_kind": "artifact",
+          "assistance_level": "unassisted",
+          "claimed_depth": "application",
+          "exercised_concept_ids": ["cpt_hccl_mesh_vs_ring", "cpt_hccl_buffsize"],
+          "verified_prerequisite_edges": true
+        },
+        "informal_warmup_miss_on_passed_standard": {
+          "standard_id": "B1",
+          "observation_kind": "delayed_check",
+          "equivalent_to_formal_standard": false,
+          "passed": false
+        },
+        "archive_dismiss_slip_gap": {
+          "gap_id": "gap_bogus_pg_destroy",
+          "operation": "dismiss_slip_gap"
+        }
+      },
+      "expected": {
+        "hier_allreduce_effective_depth": "application",
+        "implicitly_refreshed_concepts": ["cpt_hccl_mesh_vs_ring", "cpt_hccl_buffsize"],
+        "standard_B1_needs_reverification": true,
+        "rsi_score_unchanged": { "V": 20, "F": 5, "U": 75 },
+        "dismissed_gap_excluded_on_reextract": true
+      }
+    }
+  ]
+}
