@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://threadline.local/specs/schemas/domain-entities.schema.json",
+  "title": "ThreadLine Canonical Domain Entities & Enums",
+  "description": "Single source of truth for field names, enums, and state constraints across Web Workbench, Backend Control Plane, and MCP Server.",
+  "$defs": {
+    "MasteryDepth": {
+      "type": "string",
+      "enum": ["unverified", "recognition", "recall", "application", "transfer"],
+      "description": "Single-concept behavioral mastery progression. 'Independent Research' is a domain-level composite milestone, not a single-concept enum."
+    },
+    "AssistanceLevel": {
+      "type": "string",
+      "enum": ["unassisted", "minimal_cue", "scaffolded", "answer_revealed"],
+      "description": "Mandatory assistance disclosure. Server caps 'scaffolded' and 'answer_revealed' at 'recognition'."
+    },
+    "ObservationKind": {
+      "type": "string",
+      "enum": [
+        "pre_probe",
+        "guided_practice",
+        "same_day_check",
+        "delayed_check",
+        "artifact",
+        "formal_retest",
+        "self_report"
+      ]
+    },
+    "ConsolidationState": {
+      "type": "string",
+      "enum": ["none", "provisional_same_day", "consolidated_delayed"]
+    },
+    "ReviewStatus": {
+      "type": "string",
+      "enum": [
+        "not_needed",
+        "pending_consolidation",
+        "scheduled",
+        "due",
+        "overdue_stale",
+        "graduated"
+      ]
+    },
+    "EntryMode": {
+      "type": "string",
+      "enum": ["cold_start_orient", "bridge_probe", "fast_forward_probe"]
+    },
+    "TaskStatus": {
+      "type": "string",
+      "enum": [
+        "todo",
+        "in_progress",
+        "completed",
+        "skipped_by_probe",
+        "deferred",
+        "canceled"
+      ]
+    },
+    "GapType": {
+      "type": "string",
+      "enum": [
+        "missing_prerequisite",
+        "concept_confusion",
+        "reasoning_error",
+        "prompt_dependent"
+      ]
+    },
+    "BlockingScope": {
+      "type": "string",
+      "enum": ["blocking_current_unit", "blocking_plan_goal", "non_blocking_parked"]
+    },
+    "GapStatus": {
+      "type": "string",
+      "enum": [
+        "open",
+        "remediated_pending_delay_check",
+        "resolved",
+        "parked",
+        "disputed",
+        "superseded"
+      ]
+    },
+    "RelationType": {
+      "type": "string",
+      "enum": ["prerequisite", "implements", "uses", "compares", "related"]
+    },
+    "JudgmentStatus": {
+      "type": "string",
+      "enum": ["proposed", "passed", "failed", "insufficient_evidence", "revoked"]
+    },
+    "Plan": {
+      "type": "object",
+      "required": [
+        "plan_id",
+        "owner",
+        "title",
+        "goal",
+        "stopping_condition",
+        "review_budget_ratio",
+        "status",
+        "version"
+      ],
+      "properties": {
+        "plan_id": { "type": "string" },
+        "owner": { "type": "string" },
+        "project_id": { "type": ["string", "null"] },
+        "benchmark_version_id": { "type": ["string", "null"] },
+        "target_score": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "committed_standard_ids": { "type": "array", "items": { "type": "string" } },
+        "title": { "type": "string" },
+        "goal": { "type": "string" },
+        "stopping_condition": { "type": "string" },
+        "review_budget_ratio": { "type": "number", "minimum": 0, "maximum": 0.5, "default": 0.2 },
+        "max_review_minutes": { "type": "integer", "minimum": 0, "maximum": 30, "default": 15 },
+        "status": { "type": "string", "enum": ["draft", "active", "paused", "completed", "archived"] },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "PlanTask": {
+      "type": "object",
+      "required": ["task_id", "plan_id", "unit_id", "order", "title", "status", "target_depth"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "plan_id": { "type": "string" },
+        "unit_id": { "type": "string" },
+        "order": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string" },
+        "status": { "$ref": "#/$defs/TaskStatus" },
+        "target_depth": { "$ref": "#/$defs/MasteryDepth" },
+        "skip_probe_evidence_id": { "type": ["string", "null"] },
+        "original_planned_date": { "type": ["string", "null"] },
+        "current_planned_date": { "type": ["string", "null"] },
+        "estimated_minutes": { "type": ["integer", "null"], "minimum": 1 },
+        "completion_criteria": { "type": "string" },
+        "mapped_standard_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "owner",
+        "activity_id",
+        "concept_ids",
+        "observation_kind",
+        "assistance_level",
+        "demonstrated_depth",
+        "occurred_at"
+      ],
+      "properties": {
+        "evidence_id": { "type": "string" },
+        "owner": { "type": "string" },
+        "activity_id": { "type": "string" },
+        "concept_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "exercised_concept_ids": { "type": "array", "items": { "type": "string" } },
+        "observation_kind": { "$ref": "#/$defs/ObservationKind" },
+        "assistance_level": { "$ref": "#/$defs/AssistanceLevel" },
+        "claimed_depth": { "$ref": "#/$defs/MasteryDepth" },
+        "demonstrated_depth": { "$ref": "#/$defs/MasteryDepth" },
+        "contributor_role": { "type": "string" },
+        "summary_or_excerpt": { "type": "string" },
+        "source_uri": { "type": ["string", "null"] },
+        "source_accessible": { "type": "boolean" },
+        "occurred_at": { "type": "string", "format": "date-time" },
+        "recorded_at": { "type": "string", "format": "date-time" },
+        "withdrawn": { "type": "boolean", "default": false },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "LearningGap": {
+      "type": "object",
+      "required": [
+        "gap_id",
+        "owner",
+        "concept_id",
+        "gap_signature",
+        "gap_type",
+        "diagnosis_summary",
+        "blocking_scope",
+        "verification_goal",
+        "status",
+        "recurrence_count",
+        "use_for_ai",
+        "version"
+      ],
+      "properties": {
+        "gap_id": { "type": "string" },
+        "owner": { "type": "string" },
+        "concept_id": { "type": "string" },
+        "plan_id": { "type": ["string", "null"] },
+        "related_standard_id": { "type": ["string", "null"] },
+        "gap_signature": { "type": "string", "pattern": "^[a-z0-9_:-]+$" },
+        "gap_type": { "$ref": "#/$defs/GapType" },
+        "prior_anchor": { "type": "string" },
+        "diagnosis_summary": { "type": "string" },
+        "blocking_scope": { "$ref": "#/$defs/BlockingScope" },
+        "reopen_trigger": { "type": ["string", "null"] },
+        "verification_goal": { "type": "string" },
+        "status": { "$ref": "#/$defs/GapStatus" },
+        "recurrence_count": { "type": "integer", "minimum": 1 },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "use_for_ai": { "type": "boolean", "default": true },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ConceptStateView": {
+      "type": "object",
+      "required": [
+        "concept_id",
+        "evidenced_depth",
+        "consolidation_state",
+        "review_status"
+      ],
+      "properties": {
+        "concept_id": { "type": "string" },
+        "evidenced_depth": { "$ref": "#/$defs/MasteryDepth" },
+        "consolidation_state": { "$ref": "#/$defs/ConsolidationState" },
+        "stability_days": { "type": ["number", "null"], "minimum": 0 },
+        "last_verified_at": { "type": ["string", "null"], "format": "date-time" },
+        "next_due_at": { "type": ["string", "null"], "format": "date-time" },
+        "review_status": { "$ref": "#/$defs/ReviewStatus" }
+      }
+    },
+    "JudgmentEvent": {
+      "type": "object",
+      "required": [
+        "judgment_id",
+        "owner",
+        "benchmark_version_id",
+        "standard_id",
+        "status",
+        "evidence_ids"
+      ],
+      "properties": {
+        "judgment_id": { "type": "string" },
+        "owner": { "type": "string" },
+        "benchmark_version_id": { "type": "string" },
+        "standard_id": { "type": "string" },
+        "status": { "$ref": "#/$defs/JudgmentStatus" },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "disputed": { "type": "boolean", "default": false },
+        "needs_reverification": { "type": "boolean", "default": false },
+        "supersedes_judgment_id": { "type": ["string", "null"] },
+        "confirmed_at": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}
